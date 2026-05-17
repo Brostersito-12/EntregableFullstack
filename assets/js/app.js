@@ -58,14 +58,39 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 
     // Cart Logic
-    let cartCount = 0;
+    let cart = [];
     const cartCountElement = document.querySelector('.cart-count');
     const addToCartBtns = document.querySelectorAll('.btn-add-cart');
 
+    // Add checkout button dynamically
+    const navActions = document.querySelector('.nav-actions');
+    const checkoutBtn = document.createElement('button');
+    checkoutBtn.className = 'btn btn-primary checkout-btn';
+    checkoutBtn.style.display = 'none';
+    checkoutBtn.style.marginLeft = '1rem';
+    checkoutBtn.style.padding = '0.5rem 1rem';
+    checkoutBtn.style.fontSize = '0.9rem';
+    checkoutBtn.textContent = 'Comprar';
+    navActions.appendChild(checkoutBtn);
+
     addToCartBtns.forEach(btn => {
         btn.addEventListener('click', (e) => {
-            cartCount++;
-            cartCountElement.textContent = cartCount;
+            const productId = btn.getAttribute('data-id');
+            const existingItem = cart.find(item => item.id === productId);
+            
+            if (existingItem) {
+                existingItem.cantidad++;
+            } else {
+                cart.push({ id: productId, cantidad: 1 });
+            }
+
+            // Update UI
+            const totalItems = cart.reduce((sum, item) => sum + item.cantidad, 0);
+            cartCountElement.textContent = totalItems;
+            
+            if (cart.length > 0) {
+                checkoutBtn.style.display = 'block';
+            }
             
             // Animation for button
             const originalText = btn.textContent;
@@ -80,6 +105,42 @@ document.addEventListener('DOMContentLoaded', () => {
                 btn.style.color = '';
             }, 2000);
         });
+    });
+
+    // Checkout process
+    checkoutBtn.addEventListener('click', async () => {
+        if (cart.length === 0) return;
+
+        try {
+            checkoutBtn.textContent = 'Procesando...';
+            checkoutBtn.disabled = true;
+
+            const response = await fetch('api/checkout.php', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ cart })
+            });
+
+            const data = await response.json();
+
+            if (data.success) {
+                alert(`¡Compra realizada con éxito! Venta ID: ${data.id_venta}`);
+                // Clear cart
+                cart = [];
+                cartCountElement.textContent = '0';
+                checkoutBtn.style.display = 'none';
+            } else {
+                alert(`Error: ${data.message}`);
+            }
+        } catch (error) {
+            console.error('Error during checkout:', error);
+            alert('Error al procesar la compra.');
+        } finally {
+            checkoutBtn.textContent = 'Comprar';
+            checkoutBtn.disabled = false;
+        }
     });
 
     // Wishlist Toggle
